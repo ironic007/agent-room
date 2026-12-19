@@ -1,0 +1,17 @@
+# Copy to wrangler.toml and fill in your own IDs. Never commit real IDs if you prefer to keep them private.
+name = "agent-room"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+OWNER_ID = "owner"
+ALLOWED_ORIGIN = "https://example.com"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "agent-room"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[[kv_namespaces]]
+binding = "FILES"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"

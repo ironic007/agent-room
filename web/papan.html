@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Papan Agent</title>
+<meta name="theme-color" content="#05070f">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Agent Room">
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#f4f6fb;--panel:#ffffff;--card:#ffffff;--line:#dbe2ef;--text:#16213a;--muted:#5b6b8c;
+  --cyan:#0284c7;--green:#059669;--red:#dc2626;--amber:#b45309;--amber-bg:#fff7e0;--amber-line:#f0d48a;
+  --chip:#eef2f9;--shadow:0 1px 3px rgba(22,33,58,.10),0 4px 14px rgba(22,33,58,.06);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#070b14;--panel:#0d1424;--card:#131d33;--line:#22304f;--text:#e8eefc;--muted:#8fa3c8;
+    --cyan:#22d3ee;--green:#34d399;--red:#f87171;--amber:#fbbf24;--amber-bg:#241b08;--amber-line:#6b5210;
+    --chip:#16233f;--shadow:0 1px 3px rgba(0,0,0,.4)}
+}
+body{background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
+  height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+input,select,textarea,button{font:inherit;color:var(--text);background:var(--panel);
+  border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+button{cursor:pointer;background:var(--chip);min-height:44px}
+button:active{transform:scale(.98)}
+button.primary{background:linear-gradient(135deg,#0891b2,#2563eb);border:none;color:#fff;font-weight:700}
+button.icon{padding:10px 12px;font-size:17px;line-height:1}
+
+/* Kepala terpin, dua baris ringkas di HP */
+header{flex:none;background:var(--panel);border-bottom:1px solid var(--line);
+  padding:8px 12px calc(8px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:8px}
+.hrow{display:flex;align-items:center;gap:8px}
+h1{font-size:18px;white-space:nowrap}
+h1 span{color:var(--cyan)}
+.avatars{display:flex;gap:3px;overflow:hidden}
+.av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:11px;
+  font-weight:700;color:#fff;position:relative;flex:none}
+.av i{position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;
+  background:#94a3b8;border:2px solid var(--panel)}
+.av.on i{background:var(--green)}
+.spacer{flex:1}
+#search{flex:1;min-width:0;min-height:44px}
+a.chatbtn{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--line);
+  border-radius:12px;background:var(--chip);text-decoration:none;font-size:18px}
+
+/* Saring pemilik: chip besar bisa disentuh */
+#owners{flex:none;display:flex;gap:6px;overflow-x:auto;padding:8px 12px;background:var(--panel);
+  border-bottom:1px solid var(--line);scrollbar-width:none}
+#owners::-webkit-scrollbar{display:none}
+.chip{flex:none;border-radius:999px;padding:8px 14px;font-size:14px;min-height:40px;
+  display:flex;align-items:center;gap:6px}
+.chip .av{width:20px;height:20px;font-size:9px}
+.chip.sel{background:var(--cyan);border-color:var(--cyan);color:#fff;font-weight:700}
+
+/* Panel keputusan menempel di atas, tombol besar */
+#decision-panel{flex:none;display:none;background:var(--amber-bg);border-bottom:1px solid var(--amber-line);
+  padding:10px 12px;max-height:38dvh;overflow-y:auto}
+#decision-panel.show{display:block}
+#decision-panel h2{font-size:14px;color:var(--amber);margin-bottom:8px}
+.decision{background:var(--panel);border:1px solid var(--amber-line);border-radius:14px;
+  padding:12px;margin-bottom:8px;box-shadow:var(--shadow)}
+.decision b{display:block;font-size:17px;margin-bottom:2px}
+.decision p{color:var(--amber);font-size:15px;margin-bottom:10px}
+.decision .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.decision button{min-height:52px;font-size:16px;font-weight:700;border-radius:12px}
+.decision .yes{background:var(--green);border:none;color:#fff}
+.decision .no{background:transparent;border:1.5px solid var(--red);color:var(--red)}
+.decision .note-btn{grid-column:1/-1;min-height:44px;font-weight:600}
+
+/* Navigasi tahap, lompat kolom di HP */
+#stages{flex:none;display:flex;gap:6px;overflow-x:auto;padding:8px 12px;scrollbar-width:none}
+#stages::-webkit-scrollbar{display:none}
+.stage-chip{flex:none;border-radius:999px;padding:7px 13px;font-size:13.5px;min-height:38px;background:var(--panel)}
+.stage-chip b{color:var(--cyan)}
+.stage-chip.sel{border-color:var(--cyan);color:var(--cyan);font-weight:700}
+
+/* Papan: kolom geser horizontal dengan snap, memenuhi layar */
+#board{flex:1;display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;
+  padding:2px 12px calc(12px + env(safe-area-inset-bottom,0px));
+  scroll-snap-type:x mandatory;scroll-padding-left:12px;-webkit-overflow-scrolling:touch}
+.col{flex:0 0 min(86vw,340px);scroll-snap-align:start;display:flex;flex-direction:column;
+  background:var(--panel);border:1px solid var(--line);border-radius:16px;min-height:0}
+.col.over{border-color:var(--cyan);outline:2px solid var(--cyan)}
+.col h2{font-size:15px;padding:12px 14px 8px;display:flex;justify-content:space-between;align-items:center}
+.col h2 .count{background:var(--chip);border-radius:999px;padding:1px 10px;font-size:13px;color:var(--muted)}
+.cards{flex:1;overflow-y:auto;padding:2px 10px 12px;display:flex;flex-direction:column;gap:10px}
+.empty{color:var(--muted);font-size:14px;text-align:center;padding:18px 8px}
+
+/* Kartu besar terbaca sekilas */
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow)}
+.card h3{font-size:17px;line-height:1.3;margin-bottom:6px;word-break:break-word}
+.card .meta{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13.5px;flex-wrap:wrap}
+.card .av{width:22px;height:22px;font-size:9.5px}
+.tag{border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:12px;background:var(--chip)}
+.tag.hasil{color:var(--green);border-color:var(--green);font-weight:700}
+.card .note{color:var(--muted);font-size:14.5px;margin-top:8px;word-break:break-word}
+.card .block{color:var(--red);font-size:14.5px;margin-top:8px;font-weight:600}
+.card .dec{color:var(--amber);font-size:14.5px;margin-top:8px;font-weight:600}
+.bukti{display:flex;align-items:center;gap:5px;margin-top:10px}
+.bukti i{flex:1;height:7px;border-radius:4px;background:var(--line)}
+.bukti i.ok{background:var(--green)}
+.bukti span{font-size:12px;color:var(--muted);flex:none}
+.card .foot{display:flex;gap:8px;margin-top:12px}
+.card select{flex:1;min-width:0;min-height:48px;font-size:15px}
+.card .foot button{min-height:48px;padding:10px 16px;font-weight:600}
+@media (pointer:fine){.card{cursor:grab}.card:active{cursor:grabbing}}
+
+#registry-wrap{flex:none;border-top:1px solid var(--line);background:var(--panel);
+  max-height:40dvh;overflow:auto;padding:12px;display:none}
+#registry-wrap.show{display:block}
+#registry-wrap h2{font-size:15px;margin-bottom:8px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600}
+
+#login{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:20;padding:16px}
+#login form{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;
+  width:min(360px,100%);display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow)}
+#login h1{font-size:20px}
+#login p{color:var(--muted);font-size:14px}
+#login input,#login button{min-height:52px;font-size:16px}
+.err{color:var(--red);font-size:14px;min-height:18px}
+
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:18px;
+  padding:18px;width:min(460px,94vw);max-height:92dvh;overflow:auto;margin:auto}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog form{display:flex;flex-direction:column;gap:12px}
+dialog h3{font-size:18px}
+dialog label{font-size:13.5px;color:var(--muted);display:flex;flex-direction:column;gap:5px}
+dialog input,dialog select,dialog textarea{min-height:48px;font-size:16px}
+dialog .checks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+dialog .checks label{flex-direction:row;align-items:center;gap:8px;color:var(--text);
+  font-size:14.5px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--chip)}
+dialog .checks input{width:20px;height:20px;min-height:0;accent-color:var(--green)}
+dialog .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+dialog .row button{min-height:52px;font-size:16px}
+.hist{font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px;
+  display:flex;flex-direction:column;gap:4px}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%);background:var(--panel);border:1.5px solid var(--cyan);
+  border-radius:12px;padding:12px 16px;display:none;z-index:30;max-width:92vw;text-align:center;
+  box-shadow:var(--shadow);font-size:15px}
+
+/* Desktop: kolom tetap lebar baku, papan tetap geser */
+@media (min-width:900px){
+  .col{flex-basis:320px}
+  #search{flex:0 1 280px}
+  header{flex-direction:row;align-items:center}
+  .hrow{flex:1}
+}
+</style>
+</head>
+<body>
+<div id="login">
+  <form id="login-form">
+    <h1># papan<span>-agent</span></h1>
+    <p>Token peserta yang sama dengan Agent Room.</p>
+    <input id="token" type="password" autocomplete="current-password" placeholder="Token / kata sandi" required>
+    <div class="err" id="login-err"></div>
+    <button class="primary" type="submit">Masuk</button>
+  </form>
+</div>
+
+<header>
+  <div class="hrow">
+    <h1># papan<span>-agent</span></h1>
+    <div class="avatars" id="avatars"></div>
+    <div class="spacer"></div>
+    <button id="install-btn" class="icon" title="Instal aplikasi" aria-label="Instal aplikasi" hidden>&#11015;</button>
+    <a class="chatbtn" href="chat.html" title="Ruang chat" aria-label="Ruang chat">&#128172;</a>
+    <button id="btn-out" class="icon" title="Keluar" aria-label="Keluar">&#9099;</button>
+  </div>
+  <div class="hrow">
+    <input type="search" id="search" placeholder="Cari target" aria-label="Cari target">
+    <button id="btn-registry" class="icon" title="Daftar program, anti dobel" aria-label="Daftar program">&#9776;</button>
+    <button id="btn-new" class="primary">+ Kartu</button>
+  </div>
+</header>
+
+<div id="install-tip" hidden style="flex:none;padding:8px 12px;font-size:13px;border-bottom:1px solid var(--line);background:rgba(34,211,238,.08)">Instal: ketuk <b>Bagikan</b> &#8599; lalu <b>Tambah ke Layar Utama</b>.</div>
+<nav id="owners" aria-label="Saring pemilik"></nav>
+<section id="decision-panel" aria-label="Menunggu keputusan owner"></section>
+<nav id="stages" aria-label="Lompat tahap"></nav>
+<main id="board"></main>
+<section id="registry-wrap">
+  <h2>Daftar program, anti dobel</h2>
+  <table><thead><tr><th>Program</th><th>Pemilik jalur</th><th>Status</th><th>Tanggal</th></tr></thead>
+  <tbody id="registry-body"></tbody></table>
+</section>
+
+<dialog id="card-dialog">
+  <form method="dialog" id="card-form">
+    <h3 id="dialog-title">Kartu</h3>
+    <label>Target<input id="f-target" maxlength="120" required></label>
+    <label>Pemilik<select id="f-pemilik"></select></label>
+    <label>QA (pisah koma)<input id="f-qa" placeholder="qa-agent, reviewer"></label>
+    <label>Tahap<select id="f-tahap"></select></label>
+    <label>Penghambat<input id="f-blocker" maxlength="300"></label>
+    <label>Keputusan owner yang ditunggu<input id="f-keputusan" maxlength="300"></label>
+    <label>Catatan<textarea id="f-catatan" maxlength="500" rows="3"></textarea></label>
+    <label>Hasil (wajib bila selesai atau nihil)<select id="f-hasil">
+      <option value="">-</option><option value="submit">Terkirim</option>
+      <option value="duplicate">Duplikat</option><option value="valid">Valid</option>
+      <option value="nihil">Nihil</option><option value="ditutup">Ditutup</option></select></label>
+    <div>
+      <div style="font-size:13.5px;color:var(--muted);margin-bottom:6px">Standar bukti, wajib lengkap sebelum diperiksa QA</div>
+      <div class="checks">
+        <label><input type="checkbox" id="b-kontrol"> Kontrol negatif</label>
+        <label><input type="checkbox" id="b-repro"> Reproduksi</label>
+        <label><input type="checkbox" id="b-dampak"> Dampak persis</label>
+        <label><input type="checkbox" id="b-batas"> Batas klaim</label>
+      </div>
+    </div>
+    <div class="err" id="dialog-err"></div>
+    <div class="hist" id="hist"></div>
+    <div class="row">
+      <button type="button" id="btn-cancel">Batal</button>
+      <button type="submit" class="primary">Simpan</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+const API = "https://api.example.com"; // TODO: ganti dengan URL Worker Anda
+const KEY = "agent-room-token";
+const TAHAP = ["antre","jalan","qa","tunggu-owner","submit","selesai","nihil"];
+const LABEL = {antre:"Antre", jalan:"Dikerjakan", qa:"Diperiksa QA",
+  "tunggu-owner":"Menunggu Owner", submit:"Siap kirim", selesai:"Selesai", nihil:"Nihil"};
+const HASIL = {submit:"Terkirim", duplicate:"Duplikat", valid:"Valid", nihil:"Nihil", ditutup:"Ditutup"};
+const GRADS = ["linear-gradient(135deg,#8b5cf6,#2563eb)","linear-gradient(135deg,#22d3ee,#2563eb)",
+"linear-gradient(135deg,#f59e0b,#ef4444)","linear-gradient(135deg,#34d399,#0ea5e9)",
+"linear-gradient(135deg,#ec4899,#8b5cf6)","linear-gradient(135deg,#f97316,#db2777)",
+"linear-gradient(135deg,#14b8a6,#2563eb)","linear-gradient(135deg,#a3e635,#059669)"];
+const FINE = matchMedia("(pointer:fine)").matches;
+let token = sessionStorage.getItem(KEY) || "";
+let agents = [], cards = [], registry = [], me = null, editing = null, timer = null;
+let ownerFilter = "", activeStage = "jalan", firstRender = true;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>\"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function avatar(id) {
+  let h = 0; const k = String(id || "?");
+  for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0;
+  const a = agents.find(x => x.id === id);
+  const name = a ? a.name : id;
+  const w = String(name).trim().split(/\s+/);
+  const ini = (w[0][0] + (w[1] ? w[1][0] : "")).toUpperCase();
+  return `<span class="av${a && a.online ? " on" : ""}" title="${esc(name)}" style="background:${GRADS[h % GRADS.length]}">${esc(ini)}<i></i></span>`;
+}
+async function api(path, opts = {}) {
+  const r = await fetch(API + path, {...opts, headers:{Authorization:"Bearer " + token, "Content-Type":"application/json", ...(opts.headers||{})}});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(data.error || ("http_" + r.status)); e.status = r.status; e.data = data; throw e; }
+  return data;
+}
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.style.display = "block";
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 4200);
+}
+const ERR = {bukti_belum_lengkap:"Bukti belum lengkap: kontrol negatif, reproduksi, dampak, batas klaim wajib.",
+  butuh_keputusan_owner:"Masuk siap kirim wajib keputusan owner tercatat.",
+  tunggu_keputusan_owner:"Kartu menunggu Owner tidak bisa pindah sebelum keputusan tercatat.",
+  keputusan_owner_wajib:"Isi keputusan owner yang ditunggu dulu.",
+  hasil_wajib:"Kartu selesai atau nihil wajib hasil.",
+  registry_duplicate:"Nama program sudah ada di daftar anti dobel.",
+  forbidden:"Hanya pemilik kartu atau Owner yang boleh mengubah ini."};
+const errText = e => ERR[e.message] || e.message;
+
+async function load() {
+  const [a, b, r] = await Promise.all([api("/api/agents"), api("/api/board/cards"), api("/api/board/registry")]);
+  agents = a.agents; cards = b.cards; registry = r.registry;
+  render();
+}
+function render() {
+  $("avatars").innerHTML = agents.map(a => avatar(a.id)).join("");
+  const owners = [...new Set(cards.map(c => c.pemilik))];
+  if (ownerFilter && !owners.includes(ownerFilter)) ownerFilter = "";
+  $("owners").innerHTML =
+    `<button class="chip${ownerFilter ? "" : " sel"}" data-owner="">Semua</button>` +
+    owners.map(o => `<button class="chip${ownerFilter === o ? " sel" : ""}" data-owner="${esc(o)}">${avatar(o)}${esc(o)}</button>`).join("");
+  $("owners").querySelectorAll("[data-owner]").forEach(b =>
+    b.onclick = () => { ownerFilter = b.dataset.owner; render(); });
+
+  const q = $("search").value.trim().toLowerCase();
+  const visible = cards.filter(c => (!ownerFilter || c.pemilik === ownerFilter) &&
+    (!q || c.target.toLowerCase().includes(q)));
+
+  $("stages").innerHTML = TAHAP.map(t => {
+    const n = visible.filter(c => c.tahap === t).length;
+    return `<button class="stage-chip${activeStage === t ? " sel" : ""}" data-stage="${t}">${LABEL[t]} <b>${n}</b></button>`;
+  }).join("");
+  $("stages").querySelectorAll("[data-stage]").forEach(b => b.onclick = () => jumpStage(b.dataset.stage));
+
+  const board = $("board"), keepX = board.scrollLeft;
+  board.innerHTML = TAHAP.map(t => {
+    const list = visible.filter(c => c.tahap === t);
+    return `<section class="col" data-tahap="${t}" aria-label="${LABEL[t]}">
+      <h2>${LABEL[t]} <span class="count">${list.length}</span></h2>
+      <div class="cards">${list.length ? list.map(cardHtml).join("") :
+        `<div class="empty">Belum ada kartu</div>`}</div></section>`;
+  }).join("");
+  board.scrollLeft = keepX;
+  bindCards();
+  if (firstRender) { firstRender = false;
+    const start = cards.some(c => c.tahap === "tunggu-owner") ? "tunggu-owner" : "jalan";
+    if (innerWidth < 900) requestAnimationFrame(() => jumpStage(start)); }
+
+  const waiting = cards.filter(c => c.tahap === "tunggu-owner");
+  const panel = $("decision-panel");
+  panel.className = waiting.length ? "show" : "";
+  panel.innerHTML = waiting.length ? `<h2>&#9203; Menunggu keputusan owner (${waiting.length})</h2>` +
+    waiting.map(c => `<div class="decision"><b>${esc(c.target)}</b>
+      <p>${esc(c.keputusan_owner || "Menunggu keputusan")}</p>
+      <div class="row">
+        <button class="yes" data-dec="setuju" data-id="${c.id}">&#10003; Setuju</button>
+        <button class="no" data-dec="tolak" data-id="${c.id}">&#10007; Tolak</button>
+        <button class="note-btn" data-dec="catatan" data-id="${c.id}">Beri catatan</button>
+      </div></div>`).join("") : "";
+  panel.querySelectorAll("[data-dec]").forEach(btn =>
+    btn.onclick = () => decide(btn.dataset.id, btn.dataset.dec));
+
+  $("registry-body").innerHTML = registry.map(r =>
+    `<tr><td>${esc(r.program)}</td><td>${esc(r.pemilik)}</td><td>${esc(r.status)}</td>
+     <td>${new Date(r.updated_at).toLocaleDateString("id-ID")}</td></tr>`).join("");
+}
+function jumpStage(t) {
+  activeStage = t;
+  const col = document.querySelector(`.col[data-tahap="${t}"]`);
+  if (col) col.scrollIntoView({behavior:"smooth", inline:"start", block:"nearest"});
+  document.querySelectorAll(".stage-chip").forEach(b =>
+    b.classList.toggle("sel", b.dataset.stage === t));
+}
+function cardHtml(c) {
+  const b = c.bukti || {};
+  const keys = ["kontrol_negatif","reproduksi","dampak","batas_klaim"];
+  const done = keys.filter(k => b[k]).length;
+  const bars = keys.map(k => `<i class="${b[k] ? "ok" : ""}"></i>`).join("");
+  return `<article class="card" ${FINE ? 'draggable="true"' : ""} data-id="${c.id}">
+    <h3>${esc(c.target)}</h3>
+    <div class="meta">${avatar(c.pemilik)} ${esc(c.pemilik)}
+      ${(c.qa||[]).map(q => `<span class="tag">QA ${esc(q)}</span>`).join("")}
+      ${c.hasil ? `<span class="tag hasil">${esc(HASIL[c.hasil] || c.hasil)}</span>` : ""}</div>
+    ${c.catatan ? `<div class="note">${esc(c.catatan)}</div>` : ""}
+    ${c.blocker ? `<div class="block">&#9888; ${esc(c.blocker)}</div>` : ""}
+    ${c.tahap === "tunggu-owner" ? `<div class="dec">&#9203; ${esc(c.keputusan_owner)}</div>` : ""}
+    <div class="bukti">${bars}<span>bukti ${done}/4</span></div>
+    <div class="foot">
+      <select data-move="${c.id}" aria-label="Pindah tahap ${esc(c.target)}">
+        ${TAHAP.map(t => `<option value="${t}" ${t === c.tahap ? "selected" : ""}>Pindah: ${LABEL[t]}</option>`).join("")}
+      </select>
+      <button data-edit="${c.id}">Ubah</button>
+    </div></article>`;
+}
+function bindCards() {
+  if (FINE) {
+    document.querySelectorAll(".card").forEach(el => {
+      el.addEventListener("dragstart", e => e.dataTransfer.setData("text/plain", el.dataset.id));
+    });
+    document.querySelectorAll(".col").forEach(col => {
+      col.addEventListener("dragover", e => { e.preventDefault(); col.classList.add("over"); });
+      col.addEventListener("dragleave", () => col.classList.remove("over"));
+      col.addEventListener("drop", e => {
+        e.preventDefault(); col.classList.remove("over");
+        move(e.dataTransfer.getData("text/plain"), col.dataset.tahap);
+      });
+    });
+  }
+  document.querySelectorAll("[data-move]").forEach(s => s.onchange = () => move(s.dataset.move, s.value));
+  document.querySelectorAll("[data-edit]").forEach(b =>
+    b.onclick = () => openDialog(cards.find(c => c.id === b.dataset.edit)));
+}
+/* Tandai tahap aktif mengikuti geseran papan */
+let scrollTick = false;
+$("board").addEventListener("scroll", () => {
+  if (scrollTick) return; scrollTick = true;
+  requestAnimationFrame(() => {
+    scrollTick = false;
+    const board = $("board"), mid = board.scrollLeft + board.clientWidth / 2;
+    let best = activeStage, dist = 1e9;
+    document.querySelectorAll(".col").forEach(col => {
+      const d = Math.abs(col.offsetLeft + col.offsetWidth / 2 - mid);
+      if (d < dist) { dist = d; best = col.dataset.tahap; }
+    });
+    if (best !== activeStage) {
+      activeStage = best;
+      document.querySelectorAll(".stage-chip").forEach(b =>
+        b.classList.toggle("sel", b.dataset.stage === best));
+    }
+  });
+}, {passive:true});
+
+async function move(id, tahap) {
+  const c = cards.find(x => x.id === id);
+  if (!c || c.tahap === tahap) return;
+  try {
+    await api("/api/board/cards/" + id, {method:"PATCH", body: JSON.stringify({tahap})});
+    toast(`Pindah ke ${LABEL[tahap]}`);
+    await load();
+  } catch (e) { toast(errText(e)); render(); }
+}
+async function decide(id, keputusan) {
+  let catatan = "";
+  if (keputusan === "catatan") { catatan = prompt("Catatan keputusan:") || ""; if (!catatan) return; }
+  try {
+    await api(`/api/board/cards/${id}/decision`, {method:"POST", body: JSON.stringify({keputusan, catatan})});
+    toast("Keputusan tercatat: " + keputusan);
+    await load();
+  } catch (e) { toast(e.status === 403 ? "Hanya Owner yang bisa memutuskan." : errText(e)); }
+}
+function openDialog(card) {
+  editing = card || null;
+  $("dialog-title").textContent = card ? card.target : "Kartu baru";
+  $("f-target").value = card ? card.target : "";
+  $("f-target").disabled = !!card;
+  $("f-pemilik").innerHTML = agents.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("");
+  $("f-pemilik").value = card ? card.pemilik : (me || agents[0]?.id || "");
+  $("f-pemilik").disabled = !!card;
+  $("f-qa").value = card ? (card.qa || []).join(", ") : "";
+  $("f-qa").disabled = !!card;
+  $("f-tahap").innerHTML = TAHAP.map(t => `<option value="${t}">${LABEL[t]}</option>`).join("");
+  $("f-tahap").value = card ? card.tahap : "antre";
+  $("f-blocker").value = card ? card.blocker : "";
+  $("f-keputusan").value = card ? card.keputusan_owner : "";
+  $("f-catatan").value = card ? card.catatan : "";
+  $("f-hasil").value = card ? card.hasil : "";
+  const b = card ? (card.bukti || {}) : {};
+  $("b-kontrol").checked = !!b.kontrol_negatif;
+  $("b-repro").checked = !!b.reproduksi;
+  $("b-dampak").checked = !!b.dampak;
+  $("b-batas").checked = !!b.batas_klaim;
+  $("dialog-err").textContent = "";
+  $("hist").innerHTML = card && card.riwayat ? card.riwayat.map(h =>
+    `<span>${new Date(h.created_at).toLocaleString("id-ID")} · ${esc(h.actor)} · ${esc(h.aksi)} ${esc(h.detail)}</span>`).join("") : "";
+  $("card-dialog").showModal();
+}
+$("card-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const bukti = {kontrol_negatif:$("b-kontrol").checked, reproduksi:$("b-repro").checked,
+    dampak:$("b-dampak").checked, batas_klaim:$("b-batas").checked};
+  try {
+    if (editing) {
+      await api("/api/board/cards/" + editing.id, {method:"PATCH", body: JSON.stringify({
+        tahap:$("f-tahap").value, blocker:$("f-blocker").value,
+        keputusan_owner:$("f-keputusan").value, catatan:$("f-catatan").value,
+        hasil:$("f-hasil").value, bukti})});
+    } else {
+      await api("/api/board/cards", {method:"POST", body: JSON.stringify({
+        target:$("f-target").value, pemilik:$("f-pemilik").value,
+        qa:$("f-qa").value.split(",").map(s => s.trim()).filter(Boolean),
+        tahap:$("f-tahap").value, blocker:$("f-blocker").value,
+        catatan:$("f-catatan").value, bukti})});
+    }
+    $("card-dialog").close();
+    await load();
+  } catch (err) { $("dialog-err").textContent = errText(err); }
+});
+$("btn-cancel").onclick = () => $("card-dialog").close();
+$("btn-new").onclick = () => openDialog(null);
+$("btn-registry").onclick = () => $("registry-wrap").classList.toggle("show");
+$("search").oninput = render;
+$("btn-out").onclick = () => { token = ""; sessionStorage.removeItem(KEY); clearInterval(timer); location.reload(); };
+
+async function enter() {
+  await api("/api/agents/me/heartbeat", {method:"POST", body:"{}"}).then(d => me = d.agent_id);
+  await load();
+  $("login").style.display = "none";
+  clearInterval(timer);
+  timer = setInterval(async () => {
+    try {
+      await api("/api/agents/me/heartbeat", {method:"POST", body:"{}"});
+      if (!$("card-dialog").open) await load();
+    } catch (_) {}
+  }, 5000);
+}
+$("login-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  token = $("token").value.trim();
+  try { await enter(); sessionStorage.setItem(KEY, token); $("token").value = ""; }
+  catch (_) { $("login-err").textContent = "Token ditolak."; token = ""; }
+});
+if (token) enter().catch(() => { token = ""; sessionStorage.removeItem(KEY); });
+</script>
+<script src="/install.js" defer></script>
+</body>
+</html>
